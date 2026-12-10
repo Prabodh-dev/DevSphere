@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import request from "supertest";
 import { readFileSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { withEnv } from "./helpers/config.js";
+import { connectTestDb, disconnectTestDb } from "./helpers/db.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LIMIT = 4;
@@ -14,6 +15,12 @@ const ROUTERS = [
   "/notifications",
   "/status",
   "/group",
+  "/auth",
+  "/users",
+  "/profile",
+  "/report",
+  "/live-code",
+  "/admin",
 ];
 const SOME_ID = "665f1c2a9b1e8a0012a4c001";
 
@@ -23,6 +30,9 @@ let mounts;
 // The real app, built with a small request limit. It reads its settings when
 // it is built, so the environment is put back straight after.
 beforeAll(async () => {
+  // Public routes (a profile) look things up; without a database they would
+  // wait for one.
+  await connectTestDb();
   await withEnv({ RATE_LIMIT_MAX: String(LIMIT) }, async () => {
     vi.resetModules();
     app = (await import("../app.js")).default;
@@ -52,6 +62,8 @@ function routesOf(prefixes) {
   return found;
 }
 
+afterAll(disconnectTestDb);
+
 let nextClient = 1;
 const send = (route, client) =>
   request(app)
@@ -70,22 +82,30 @@ describe("rate limits on the chat and presence routes", () => {
   });
 
   it("answers 429 on every route once the limit is exceeded", async () => {
-    for (const route of routesOf(ROUTERS)) {
-      const client = `10.1.0.${nextClient++}`;
-      const statuses = [];
-      for (let i = 0; i < LIMIT + 2; i++) {
-        statuses.push((await send(route, client)).status);
-      }
-      const label = `${route.method} ${route.url}`;
-      // The first requests reach the route (they fail on login, which is
-      // fine here), the rest are refused by the limiter.
+    // Each route has its own client address, so the routes can be tried side
+    // by side; the requests to one route are sent one after another.
+    const results = await Promise.all(
+      routesOf(ROUTERS).map(async (route) => {
+        const client = `10.1.0.${nextClient++}`;
+        const statuses = [];
+        for (let i = 0; i < LIMIT + 2; i++) {
+          statuses.push((await send(route, client)).status);
+        }
+        return { label: `${route.method} ${route.url}`, statuses };
+      })
+    );
+
+    for (const { label, statuses } of results) {
+      // The first requests reach the route (most of them fail on login or
+      // validation, which is fine here), the rest are refused by the limiter.
       expect(statuses.slice(0, LIMIT), label).not.toContain(429);
       expect(statuses.slice(LIMIT), label).toEqual([429, 429]);
     }
-  });
+  }, 60000);
 
   it("sends the standard error body and headers when limited", async () => {
-    const route = routesOf(ROUTERS)[0];
+    // A route with no stricter limiter of its own.
+    const route = routesOf(["/chat"])[0];
     const client = `10.1.0.${nextClient++}`;
     let res;
     for (let i = 0; i < LIMIT + 1; i++) res = await send(route, client);
@@ -96,7 +116,8 @@ describe("rate limits on the chat and presence routes", () => {
   });
 
   it("counts each request once, not once per limiter", async () => {
-    const route = routesOf(ROUTERS)[0];
+    // A route with no stricter limiter of its own.
+    const route = routesOf(["/chat"])[0];
     const client = `10.1.0.${nextClient++}`;
     const remaining = [];
     for (let i = 0; i < 3; i++) {
@@ -118,6 +139,12 @@ describe("the routers", () => {
       "routes/notificationRoutes.js",
       "routes/statusRoutes.js",
       "routes/groupRoutes.js",
+      "routes/authRoutes.js",
+      "routes/userRoutes.js",
+      "routes/profileRoutes.js",
+      "routes/reportRoutes.js",
+      "routes/liveCodeRoutes.js",
+      "routes/adminRoutes.js",
     ]) {
       const source = readFileSync(path.join(root, file), "utf8");
       expect(source, file).toMatch(/router\.use\(\s*limiters\.general\s*\)/);
