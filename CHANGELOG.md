@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Updated socket dependencies (`engine.io`, `socket.io-adapter`, `ws`) to patched versions.
+
 ### Sessions
 
 - Login and registration return a 15 minute access token (`ACCESS_TOKEN_TTL`) and set an `httpOnly` refresh cookie (`REFRESH_TOKEN_TTL_DAYS`, `COOKIE_SECURE`). Only a hash of the refresh token is stored.
