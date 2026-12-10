@@ -9,6 +9,7 @@ import {
 } from "../controllers/adminController.js";
 import auth from "../middlewares/authMiddleware.js";
 import requireAdmin from "../middlewares/requireAdmin.js";
+import { limiters } from "../middlewares/rateLimit.js";
 import validate from "../middlewares/validate.js";
 import {
   pageQuery,
@@ -18,6 +19,9 @@ import {
 } from "../schemas/index.js";
 
 const router = express.Router();
+
+// Every route here is limited (the same limiter as the rest of /api).
+router.use(limiters.general);
 
 router.use(auth, requireAdmin);
 

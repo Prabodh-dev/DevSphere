@@ -22,6 +22,10 @@ import {
 
 const router = express.Router();
 
+// Every route here is limited (the same limiter as the rest of /api). The
+// stricter limiters below apply on top of it to the endpoints that name them.
+router.use(limiters.general);
+
 router.post(
   "/register",
   limiters.auth,
