@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Applied the shared rate limiter inside the auth, users, profile, report, live code and admin routers, and updated two development-only dependencies (`cross-spawn`, `minimatch`) to patched versions.
 - Updated socket dependencies (`engine.io`, `socket.io-adapter`, `ws`) to patched versions.
 
 ### Sessions
