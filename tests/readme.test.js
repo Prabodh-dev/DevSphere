@@ -18,7 +18,7 @@ describe("README", () => {
   });
 
   it("describes the auth endpoints", () => {
-    const readme = read("README.md");
+    const readme = read("docs/api.md") + read("docs/authentication.md");
     for (const endpoint of [
       "/api/v1/auth/refresh",
       "/api/v1/auth/logout",
@@ -32,14 +32,14 @@ describe("README", () => {
   });
 });
 
-describe("README data model", () => {
+describe("data model documentation", () => {
   it("has an ER diagram that names every model", async () => {
     const { readdirSync } = await import("fs");
     const models = readdirSync(path.join(root, "models"))
       .filter((file) => file.endsWith(".js"))
       .map((file) => file.replace(/\.js$/, ""));
 
-    const readme = read("README.md");
+    const readme = read("docs/data-model.md");
     const diagram = readme.slice(readme.indexOf("erDiagram"));
     expect(diagram.length).toBeGreaterThan(0);
     for (const model of models) {
@@ -48,7 +48,7 @@ describe("README data model", () => {
   });
 
   it("explains how to run migrations and sync indexes", () => {
-    const readme = read("README.md");
+    const readme = read("docs/data-model.md");
     for (const text of [
       "pnpm migrate",
       "--dry-run",
@@ -61,7 +61,7 @@ describe("README data model", () => {
 
   it("lists every migration", async () => {
     const { readdirSync } = await import("fs");
-    const readme = read("README.md");
+    const readme = read("docs/data-model.md");
     const names = readdirSync(path.join(root, "migrations"))
       .filter((file) => file.endsWith(".js"))
       .map((file) => file.replace(/\.js$/, ""));
@@ -94,7 +94,7 @@ describe("CHANGELOG", () => {
 
 describe("API documentation", () => {
   it("points to the docs page, the spec and the socket events", () => {
-    const readme = read("README.md");
+    const readme = read("README.md") + read("docs/api.md");
     for (const text of [
       "/api/v1/docs",
       "/api/v1/openapi.json",
@@ -125,8 +125,8 @@ describe("API documentation", () => {
 
 describe("Operations documentation", () => {
   it("covers logging, request ids, metrics, health and shutdown", () => {
-    const readme = read("README.md");
-    expect(readme).toContain("## Operations");
+    const readme = read("docs/operations.md");
+    expect(readme).toContain("# Operations");
     for (const text of [
       "LOG_LEVEL",
       "LOG_PRETTY",

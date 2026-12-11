@@ -54,11 +54,11 @@ const send = (user, chatId, text) =>
     .send({ chatId, text });
 
 describe("notification kinds", () => {
-  it("are listed in the model, the API docs and the README", () => {
+  it("are listed in the model, the API docs and the real-time guide", () => {
     expect(NOTIFICATION_TYPES).toEqual(
       expect.arrayContaining(["follow", "group", "like", "reply", "mention"])
     );
-    const readme = readFileSync(path.join(root, "README.md"), "utf8");
+    const readme = readFileSync(path.join(root, "docs/realtime.md"), "utf8");
     for (const type of ["follow", "like", "reply", "mention", "group"]) {
       expect(readme, type).toContain(`\`${type}\``);
     }
