@@ -1,0 +1,56 @@
+name: Bug report
+description: Something does not work the way the docs or the API reference say
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please do not report security problems here;
+        see SECURITY.md instead. Never paste real tokens, passwords or secrets.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect and what did you get instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: A few steps or a curl command that shows the problem.
+      placeholder: |
+        1. Start the stack with docker compose up --build
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: DevSphere version or commit
+      placeholder: "1.0.0 or a commit hash"
+    validations:
+      required: true
+  - type: dropdown
+    id: how-run
+    attributes:
+      label: How are you running it?
+      options:
+        - docker compose
+        - Docker image
+        - pnpm start or pnpm dev
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Node.js, MongoDB and Redis versions, and your operating system.
+      placeholder: "Node 22, MongoDB 6, Redis 7, Ubuntu 24.04"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error output
+      description: Remove tokens, cookies and personal data first.
+      render: shell
