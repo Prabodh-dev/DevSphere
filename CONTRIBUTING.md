@@ -9,7 +9,7 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Getting set up
 
-You need Node.js 20 or newer (CI and the Docker image use Node 22), pnpm and
+You need Node.js 22 or newer (what CI and the Docker image use), pnpm and
 Docker for the databases. The repository pins its pnpm version in
 `package.json`, so Corepack picks the right one:
 
