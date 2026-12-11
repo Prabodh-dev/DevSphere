@@ -2,13 +2,16 @@
 
 ## Unreleased
 
-- Applied the shared rate limiter inside the auth, users, profile, report, live code and admin routers, and updated two development-only dependencies (`cross-spawn`, `minimatch`) to patched versions.
-- Updated socket dependencies (`engine.io`, `socket.io-adapter`, `ws`) to patched versions.
+Nothing yet.
+
+## 1.0.0 - 2026-12-11
+
+The first release. The changes below are everything built so far; the last section lists what breaks for anyone who used an earlier checkout.
 
 ### Sessions
 
 - Login and registration return a 15 minute access token (`ACCESS_TOKEN_TTL`) and set an `httpOnly` refresh cookie (`REFRESH_TOKEN_TTL_DAYS`, `COOKIE_SECURE`). Only a hash of the refresh token is stored.
-- New endpoints: `POST /api/auth/refresh`, `POST /api/auth/logout`, `POST /api/auth/logout-all`, `GET /api/auth/sessions`, `DELETE /api/auth/sessions/:id`, `POST /api/auth/change-password`.
+- New endpoints: `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all`, `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/:id`, `POST /api/v1/auth/change-password`.
 - Refresh tokens rotate on every use. Reusing an old token ends that login; a repeat within 10 seconds is only rejected.
 - Refresh and logout require an `Origin` listed in `CORS_ORIGINS`. Refresh has its own rate limit (`REFRESH_RATE_LIMIT_MAX`).
 - Blocking a user or changing a password revokes sessions; sockets are closed when their access token expires or their login ends.
@@ -18,7 +21,7 @@
 
 - Follows are stored in their own `follows` collection (unique `follower`/`following` pair), so following is atomic and race safe. Followers and following lists take `limit` and `skip`; profiles show `followersCount` and `followingCount`.
 - The user owns `username`, `avatarKey` and `tags`. Profiles only keep `bio` and links, and profile responses read the rest from the user.
-- Chats keep a `latestMessage`; `GET /api/chat` orders by recent activity and returns `latestMessage` as `{ sender, preview, createdAt }` (`[code]` for code messages).
+- Chats keep a `latestMessage`; `GET /api/v1/chat` orders by recent activity and returns `latestMessage` as `{ sender, preview, createdAt }` (`[code]` for code messages).
 - New indexes for messages, chats, notifications, statuses, reports, and a unique index on live code per chat. `pnpm db:indexes` syncs them, and `MONGO_AUTO_INDEX` controls building them at startup (off by default in production).
 - Reports are checked against their target, repeat open reports from the same user are refused (409), and an admin action marks reports `resolved` instead of deleting them. Removing a reported user blocks the account.
 - Users have `createdAt` and `updatedAt`; messages need a chat and a sender; more length and enum limits.
@@ -28,7 +31,6 @@
 
 - All routes moved under `/api/v1`. Unversioned `/api/...` paths return the standard 404 error. `/healthz` is not versioned, and the refresh cookie path is now `/api/v1/auth`.
 - Every error response is `{ "error": { "code", "message", "details"? } }` with stable codes (`VALIDATION_ERROR`, `MALFORMED_REQUEST`, `UNAUTHENTICATED`, `ACCOUNT_BLOCKED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `RATE_LIMITED`, `UPLOADS_NOT_CONFIGURED`, `INVALID_CURSOR`, `INTERNAL_ERROR`). Validation errors list every failing field as `{ field, location, message }`. The same shape is used for rate limits, upload errors and the socket `socket-error` event (`{ event, error }`).
-- Expected client errors are logged with `console.info`, an unconfigured upload with `console.warn`, and only unexpected failures as errors.
 - Cursor pagination on chats, chat messages, notifications, the status feed, tag search, followers, following, admin users and admin reports: `limit` (default 30, at most 100) and `cursor`, answered with `{ items, nextCursor }`. Chat messages are newest first. The `skip` parameter of the followers and following lists is gone.
 - An OpenAPI 3.1 document built from the validation schemas at `/api/v1/openapi.json`, with interactive docs at `/api/v1/docs` (own content security policy; controlled by `DOCS_ENABLED`, off by default in production).
 - `docs/socket-events.md` describes the socket handshake, events, payloads and limits; a test keeps the event names in step with the code.
@@ -66,6 +68,17 @@
 - Notifications are created for new followers, status likes and replies, `@username` mentions in chats, and group additions. Nobody is notified about their own actions, repeated likes and follows collapse, and notifications about deleted content are deleted with it. New `unread-count`, mark one read and mark all read endpoints.
 - Cleanup: `returnDocument: "after"` replaces the deprecated `new: true`, the adapter's subscriber and every test Redis client have an error handler, and `TRUST_PROXY` accepts a list of proxy addresses or subnets (a hop count stays the recommended value; a bare `true` logs a warning at startup).
 - No migration is needed: new fields (`likeCount` and the others, `media`) read as empty on existing documents. Run `pnpm db:indexes` for the new collections.
+
+### Project
+
+- Released under the MIT License. Added a contributing guide, a code of conduct, a security policy, issue forms, a pull request template and code owners.
+- A release workflow builds and publishes the Docker image (`ghcr.io/prabodh-dev/devsphere`, linux/amd64 and linux/arm64) when a `vX.Y.Z` tag is pushed.
+- The README was rewritten around a quick start and the detailed guides moved into `docs/`.
+
+### Security and dependencies
+
+- Applied the shared rate limiter inside the auth, users, profile, report, live code and admin routers, and updated two development-only dependencies (`cross-spawn`, `minimatch`) to patched versions.
+- Updated socket dependencies (`engine.io`, `socket.io-adapter`, `ws`) to patched versions.
 
 ### Breaking
 
