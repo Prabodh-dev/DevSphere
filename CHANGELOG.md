@@ -74,11 +74,13 @@ The first release. The changes below are everything built so far; the last secti
 - Released under the MIT License. Added a contributing guide, a code of conduct, a security policy, issue forms, a pull request template and code owners.
 - A release workflow builds and publishes the Docker image (`ghcr.io/prabodh-dev/devsphere`, linux/amd64 and linux/arm64) when a `vX.Y.Z` tag is pushed.
 - The README was rewritten around a quick start and the detailed guides moved into `docs/`.
+- DevSphere requires Node.js 22 or newer (`engines`), the version CI and the Docker image use. The README has a PowerShell variant of the quick start.
 
 ### Security and dependencies
 
 - Applied the shared rate limiter inside the auth, users, profile, report, live code and admin routers, and updated two development-only dependencies (`cross-spawn`, `minimatch`) to patched versions.
 - Updated socket dependencies (`engine.io`, `socket.io-adapter`, `ws`) to patched versions.
+- Updated Mongoose to 9.13.4, which brings the MongoDB driver to 7.9.1, a patched version.
 
 ### Breaking
 

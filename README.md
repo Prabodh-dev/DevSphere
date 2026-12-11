@@ -3,7 +3,7 @@
 [![CI](https://github.com/Prabodh-dev/DevSphere/actions/workflows/ci.yml/badge.svg)](https://github.com/Prabodh-dev/DevSphere/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Prabodh-dev/DevSphere/actions/workflows/codeql.yml/badge.svg)](https://github.com/Prabodh-dev/DevSphere/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/github/license/Prabodh-dev/DevSphere)](LICENSE)
-[![Node.js](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](package.json)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)](package.json)
 
 DevSphere is the backend of a social platform for developers: a REST API and a
 Socket.IO server, built with Node.js, Express 5 and MongoDB, where people can
@@ -92,11 +92,49 @@ cookie (see [docs/authentication.md](docs/authentication.md)). With
 interactive API reference. `scripts/smoke-test.sh` runs the same register and
 login check automatically; CI uses it against the compose stack.
 
+#### On Windows (PowerShell)
+
+`sed` and `openssl` are usually not available in PowerShell, and `curl` there
+is an alias of `Invoke-WebRequest`. This does the same with PowerShell's own
+commands. Create the `.env` file, then start the stack:
+
+```powershell
+git clone https://github.com/Prabodh-dev/DevSphere.git
+cd DevSphere
+
+# A random secret of 64 hex characters, and the optional docs setting.
+$bytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+$secret = -join ($bytes | ForEach-Object { $_.ToString("x2") })
+"JWT_SECRET=$secret`nDOCS_ENABLED=true`n" | Set-Content -Encoding ascii -NoNewline .env
+
+docker compose up --build
+```
+
+In a second PowerShell window, once `readyz` answers, register, log in and call
+a protected route:
+
+```powershell
+Invoke-RestMethod http://localhost:5000/readyz | ConvertTo-Json
+
+$base = "http://localhost:5000/api/v1"
+
+$user = @{ username = "ada"; email = "ada@example.com"; password = "a-long-passw0rd" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "$base/auth/register" -ContentType "application/json" -Body $user
+
+$credentials = @{ email = "ada@example.com"; password = "a-long-passw0rd" } | ConvertTo-Json
+$login = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType "application/json" -Body $credentials
+$token = $login.token
+
+Invoke-RestMethod -Uri "$base/chat" -Headers @{ Authorization = "Bearer $token" } | ConvertTo-Json
+# For a new user: "items" is an empty list and "nextCursor" is null.
+```
+
 Stop everything with `docker compose down` (add `-v` to delete the database).
 
 ### Running without Docker
 
-You need Node.js 20 or newer, pnpm (`corepack enable` is enough) and a MongoDB:
+You need Node.js 22 or newer, pnpm (`corepack enable` is enough) and a MongoDB:
 
 ```bash
 pnpm install
