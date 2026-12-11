@@ -1,7 +1,15 @@
 {
   "name": "devsphere",
   "version": "1.0.0",
-  "description": "Backend API for DevSphere, a social platform for developers: profiles, chat, stories and live code sharing.",
+  "description": "Backend for DevSphere, a social platform for developers: profiles, chat, statuses, code snippets and live code sharing, over a REST API and Socket.IO.",
+  "homepage": "https://github.com/Prabodh-dev/DevSphere#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Prabodh-dev/DevSphere.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Prabodh-dev/DevSphere/issues"
+  },
   "main": "server.js",
   "type": "module",
   "scripts": {
@@ -15,9 +23,20 @@
     "migrate": "node scripts/migrate.js",
     "db:indexes": "node scripts/sync-indexes.js"
   },
-  "keywords": [],
+  "keywords": [
+    "social-network",
+    "chat",
+    "websocket",
+    "socket.io",
+    "express",
+    "mongodb",
+    "redis",
+    "rest-api",
+    "openapi",
+    "developers"
+  ],
   "author": "Prabodh Raj U R",
-  "license": "ISC",
+  "license": "MIT",
   "engines": {
     "node": ">=20"
   },
