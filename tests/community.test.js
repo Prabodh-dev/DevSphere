@@ -215,19 +215,27 @@ describe("workflows", () => {
     const release = parse(read(".github/workflows/release.yml"));
     const ci = parse(read(".github/workflows/ci.yml"));
 
-    it("runs on version tags only", () => {
-      expect(Object.keys(release.on)).toEqual(["push"]);
+    const jobUses = (job, action) =>
+      job.steps.filter((step) => step.uses?.startsWith(action));
+
+    it("runs on version tags, and by hand as a dry run", () => {
+      expect(Object.keys(release.on).sort()).toEqual([
+        "push",
+        "workflow_dispatch",
+      ]);
       expect(release.on.push.tags).toEqual(["v*.*.*"]);
       expect(release.on.push.branches).toBeUndefined();
     });
 
-    it("checks the tag against package.json before anything else", () => {
+    it("checks the tag against package.json before anything else, for tags only", () => {
       const steps = release.jobs.test.steps;
       const check = steps.find((step) =>
         /GITHUB_REF_NAME/.test(step.run ?? "")
       );
       expect(check).toBeTruthy();
       expect(check.run).toContain("package.json");
+      // A manual run is not on a tag, so it skips the check.
+      expect(check.if).toBe("github.ref_type == 'tag'");
       expect(steps.indexOf(check)).toBeLessThan(
         steps.findIndex((step) => /pnpm install/.test(step.run ?? ""))
       );
@@ -246,30 +254,109 @@ describe("workflows", () => {
       expect(release.jobs.test.env).toEqual(ci.jobs.test.env);
     });
 
-    it("publishes only after the tests, with minimal permissions", () => {
-      const publish = release.jobs.publish;
-      expect(publish.needs).toBe("test");
-      expect(publish.permissions).toEqual({
-        contents: "read",
-        packages: "write",
-      });
-      // Nothing else asks for more than read access.
-      expect(release.jobs.test.permissions).toBeUndefined();
+    it("builds each architecture on a native runner, without emulation", () => {
+      const text = read(".github/workflows/release.yml");
+      expect(text).not.toMatch(/qemu/i);
+
+      const build = release.jobs.build;
+      expect(build.needs).toBe("test");
+      expect(build["timeout-minutes"]).toBe(30);
+      expect(build["runs-on"]).toBe("${{ matrix.runner }}");
+      const legs = build.strategy.matrix.include.map((leg) => [
+        leg.platform,
+        leg.runner,
+      ]);
+      expect(legs).toEqual([
+        ["linux/amd64", "ubuntu-latest"],
+        ["linux/arm64", "ubuntu-24.04-arm"],
+      ]);
+      // Every build step names one platform: never a list.
+      for (const step of jobUses(build, "docker/build-push-action")) {
+        expect(step.with.platforms).toBe("${{ matrix.platform }}");
+      }
     });
 
-    it("builds both platforms and tags the image from the git tag", () => {
-      const steps = release.jobs.publish.steps;
-      const meta = steps.find((step) =>
-        step.uses?.startsWith("docker/metadata-action")
+    it("smoke-tests each image before anything is pushed", () => {
+      const steps = release.jobs.build.steps;
+      const smoke = steps.findIndex((step) =>
+        /image-smoke\.js/.test(step.run ?? "")
       );
-      expect(meta.with.images).toBe("ghcr.io/prabodh-dev/devsphere");
-      expect(meta.with.tags).toContain("type=semver,pattern={{version}}");
-      const build = steps.find((step) =>
-        step.uses?.startsWith("docker/build-push-action")
+      const firstLogin = steps.findIndex((step) =>
+        step.uses?.startsWith("docker/login-action")
       );
-      expect(build.with.platforms).toBe("linux/amd64,linux/arm64");
-      expect(build.with.push).toBe(true);
-      expect(build.with.labels).toContain("steps.meta.outputs.labels");
+      const push = steps.findIndex((step) => step.id === "push");
+      expect(smoke).toBeGreaterThan(-1);
+      expect(smoke).toBeLessThan(firstLogin);
+      expect(smoke).toBeLessThan(push);
+
+      const [load] = jobUses(release.jobs.build, "docker/build-push-action");
+      expect(load.with.load).toBe(true);
+      expect(load.with.push).toBeUndefined();
+
+      const run = steps[smoke].run;
+      expect(run).toContain('--platform "${{ matrix.platform }}"');
+      expect(run).toContain('scripts/image-smoke.js "${{ matrix.node_arch }}"');
+      expect(existsSync(path.join(root, "scripts/image-smoke.js"))).toBe(true);
+      const script = read("scripts/image-smoke.js");
+      expect(script).toContain("bcrypt");
+      expect(script).toMatch(/hash\(/);
+      expect(script).toMatch(/compare\(/);
+    });
+
+    it("pushes by digest, and only for tags", () => {
+      const steps = release.jobs.build.steps;
+      const push = steps.find((step) => step.id === "push");
+      expect(push.if).toBe("github.ref_type == 'tag'");
+      expect(push.with.outputs).toContain("push-by-digest=true");
+      expect(push.with.outputs).toContain("push=true");
+      expect(push.with.tags).toBeUndefined();
+      expect(push.with.labels).toContain("steps.meta.outputs.labels");
+
+      for (const step of steps) {
+        const pushes =
+          step.uses?.startsWith("docker/login-action") ||
+          step.uses?.startsWith("actions/upload-artifact") ||
+          /digests/.test(step.run ?? "");
+        if (pushes) expect(step.if, step.name).toBe("github.ref_type == 'tag'");
+      }
+      const upload = jobUses(release.jobs.build, "actions/upload-artifact")[0];
+      expect(upload.with.name).toBe("digests-${{ matrix.arch }}");
+    });
+
+    it("joins the digests into a tagged multi-architecture image", () => {
+      const manifest = release.jobs.manifest;
+      expect(manifest.needs).toBe("build");
+      expect(manifest.if).toBe("github.ref_type == 'tag'");
+      expect(manifest["timeout-minutes"]).toBe(10);
+
+      const meta = jobUses(manifest, "docker/metadata-action")[0];
+      expect(meta.with.images).toBe("${{ env.REGISTRY_IMAGE }}");
+      expect(release.env.REGISTRY_IMAGE).toBe("ghcr.io/prabodh-dev/devsphere");
+      for (const pattern of [
+        "type=semver,pattern={{version}}",
+        "type=semver,pattern={{major}}.{{minor}}",
+        "type=semver,pattern={{major}}",
+      ]) {
+        expect(meta.with.tags).toContain(pattern);
+      }
+      const download = jobUses(manifest, "actions/download-artifact")[0];
+      expect(download.with.pattern).toBe("digests-*");
+      expect(download.with["merge-multiple"]).toBe(true);
+      const create = manifest.steps.find((step) =>
+        /imagetools create/.test(step.run ?? "")
+      );
+      expect(create).toBeTruthy();
+    });
+
+    it("gives packages write access only to the jobs that push", () => {
+      expect(release.permissions).toEqual({ contents: "read" });
+      expect(release.jobs.test.permissions).toBeUndefined();
+      for (const name of ["build", "manifest"]) {
+        expect(release.jobs[name].permissions).toEqual({
+          contents: "read",
+          packages: "write",
+        });
+      }
     });
   });
 });
