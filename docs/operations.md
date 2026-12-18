@@ -96,8 +96,11 @@ Configuration is done entirely through environment variables (see the configurat
 host that can run the Docker image or `pnpm start` with those variables set
 will work.
 
-A workflow (`.github/workflows/release.yml`) builds a multi-architecture image
-and pushes it to `ghcr.io/prabodh-dev/devsphere` when a `vX.Y.Z` tag is pushed,
-tagged `X.Y.Z`, `X.Y` and `X`. The image runs with `NODE_ENV=production`, so
+A workflow (`.github/workflows/release.yml`) builds the image on a native amd64
+runner and a native arm64 runner, smoke-tests each one (it loads the native
+`bcrypt` module and hashes with it), and pushes them to
+`ghcr.io/prabodh-dev/devsphere` as one multi-architecture image when a `vX.Y.Z`
+tag is pushed, tagged `X.Y.Z`, `X.Y`, `X` and `latest`. Started by hand from the
+Actions tab, it only builds and tests and pushes nothing. The image runs with `NODE_ENV=production`, so
 indexes are not built at startup: run `pnpm db:indexes` (and `pnpm migrate` when
 upgrading) against the database first.

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Nothing yet.
+- The release workflow builds the Docker image natively on an amd64 and an arm64 runner instead of emulating arm64, runs a bcrypt smoke test on each image before anything is pushed, and joins the two into one multi-architecture image. It can also be started by hand as a dry run that pushes nothing. The emulated arm64 build of the first attempt crashed under QEMU and never finished.
 
 ## 1.0.0 - 2026-12-11
 
